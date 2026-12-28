@@ -1,4 +1,4 @@
-// Peta interaktif untuk cerita ini. Data ada di folder d/, tanpa peta dasar dari luar.
+// Peta interaktif untuk cerita ini. Data ada di folder d/. Citra satelit di Study Area diambil dari Esri.
 {
 const C={cream:'#FBF6F0',sand:'#F3E6DA',plum:'#3A1E30',mau:'#7A3E56',ter:'#A8522F',ter2:'#C4663E',pea:'#F2BE94',ink:'#4A3A42'};
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -25,7 +25,7 @@ window.storyMap=async(id,opt={})=>{
   const line=(a,c,w)=>L.polyline(dec(a),{renderer:R.road,pane:'road',color:c,weight:w,interactive:false,smoothFactor:1.2});
   const near=line(lo,dark?'#5E3A50':'#E0CDBF',.8);
   const road=L.layerGroup([line(mi,dark?'#6E465E':'#D3BBAB',1.3),line(ma,dark?'#94607C':'#BFA08F',2)]).addTo(m);
-  const lod=()=>m.getZoom()>=13.5?near.addTo(m):near.remove();m.on('zoomend',lod);lod();
+  const lod=()=>m.getZoom()>=13.5&&!el.classList.contains('sat')?near.addTo(m):near.remove();m.on('zoomend',lod);lod();
   const U=Object.fromEntries(un.map(u=>[u.k,u.p]));
   const poly=(p,o,r='area')=>L.polygon(p,{renderer:R[r],pane:r,interactive:false,smoothFactor:.8,...o});
   const Y={
@@ -58,6 +58,20 @@ window.storyMap=async(id,opt={})=>{
     all:()=>L.latLngBounds(st.map(s=>s.q)).pad(.12),
     at:i=>L.latLng(st[i].q).toBounds(1750),cityBox:()=>Y.city.getBounds()};
   m.on('click',async e=>{if(!peopleOn||!m.hasLayer(peopleOn))return;const {g}=await people(),y=e.latlng.lat*1e5,x=e.latlng.lng*1e5;let z=null,q=1e9;for(const c of g){const d=Math.hypot(c[0]-y,c[1]-x);if(d<q){q=d;z=c}}if(q<75)L.popup().setLatLng(e.latlng).setContent(`<b>About ${z[2]} people</b><br>in this one-hectare cell, 2025 estimate`).openOn(m)});
+  // Citra satelit Esri sebagai peta dasar. Kalau server tidak terjangkau, peta jalan tetap tampil seperti biasa
+  if(opt.base){
+    const E='https://server.arcgisonline.com/ArcGIS/rest/services/',T=n=>E+n+'/MapServer/tile/{z}/{y}/{x}';
+    m.createPane('sat').style.zIndex=210;m.getPane('sat').style.filter='saturate(.72) contrast(1.04) brightness(1.06)';
+    m.createPane('nama').style.zIndex=455;m.getPane('nama').style.pointerEvents='none';
+    const sat=L.tileLayer(T('World_Imagery'),{pane:'sat',maxZoom:17}),nama=L.tileLayer(T('Reference/World_Boundaries_and_Places'),{pane:'nama',maxZoom:17});
+    const kota=ci[0].p.map(q=>q[0]),luar=[[-7.6,106.8],[-7.6,108.5],[-6.2,108.5],[-6.2,106.8]];
+    const redup=L.layerGroup([poly([luar,...kota],{stroke:false,fillColor:'#2A1424',fillOpacity:.66}),poly(ci[0].p,{fill:false,color:'#fff',weight:5,opacity:.95}),poly(ci[0].p,{fill:false,color:'#E07F48',weight:2.5})]);
+    const cr='Basemap: Esri, Maxar, Earthstar Geographics, and the GIS User Community';let mau=false,siap=false;
+    const atur=()=>{const y=mau&&siap;if(y){redup.addTo(m);nama.addTo(m);road.remove();near.remove();Y.city.remove();m.attributionControl.addAttribution(cr)}else{redup.remove();nama.remove();road.addTo(m);lod();m.attributionControl.removeAttribution(cr)}
+      mark.forEach(k=>k.setStyle({fillColor:y?'#F09A5C':C.plum}));el.classList.toggle('sat',y)};
+    sat.on('tileload',()=>{if(!siap){siap=true;atur()}});
+    A.base=v=>{mau=v;v?sat.addTo(m):sat.remove();atur()};
+  }
   new ResizeObserver(()=>m.invalidateSize()).observe(el);
   el.classList.add('ok');return A};
 
