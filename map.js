@@ -17,11 +17,11 @@ window.storyMap=async(id,opt={})=>{
   const el=document.getElementById(id),dark=!!opt.dark;
   const m=L.map(el,{zoomControl:false,attributionControl:false,scrollWheelZoom:false,dragging:!L.Browser.mobile,zoomSnap:.25,minZoom:10.5,maxZoom:17,maxBounds:[[-7.25,107.15],[-6.6,108.1]],fadeAnimation:!calm,zoomAnimation:!calm});
   L.control.zoom({position:opt.zoom||'topright'}).addTo(m);
-  L.control.attribution({prefix:false}).addAttribution('Streets © OpenStreetMap contributors, stops from KawalBRT').addTo(m);
+  L.control.attribution({prefix:false,position:opt.zoom==='bottomright'?'bottomleft':'bottomright'}).addAttribution('Streets © OpenStreetMap contributors, stops from KawalBRT').addTo(m);
   m.setView([-6.918,107.615],13);
   ['area','road','left','right','top','over'].forEach((n,i)=>m.createPane(n).style.zIndex=[350,360,410,420,450,460][i]);m.getPane('over').style.pointerEvents='none';
   const R=Object.fromEntries(['area','road','left','right','top','over'].map(n=>[n,L.canvas({pane:n,padding:.2})]));
-  const [st,un,vi,ci,ma,mi,lo]=await Promise.all(['stops','union','villages','city','roads_major','roads_mid','roads_local'].map(get));
+  const [st,un,vi,ci,ma,mi,lo,ca]=await Promise.all(['stops','union','villages','city','roads_major','roads_mid','roads_local','catch'].map(get));
   const line=(a,c,w)=>L.polyline(dec(a),{renderer:R.road,pane:'road',color:c,weight:w,interactive:false,smoothFactor:1.2});
   const near=line(lo,dark?'#5E3A50':'#E0CDBF',.8);
   const road=L.layerGroup([line(mi,dark?'#6E465E':'#D3BBAB',1.3),line(ma,dark?'#94607C':'#BFA08F',2)]).addTo(m);
@@ -38,17 +38,19 @@ window.storyMap=async(id,opt={})=>{
     outline:poly(U.circle,{color:C.plum,weight:2,dashArray:'7 6',fill:false},opt.swipe?'right':'area'),
     slum:L.layerGroup(vi.map(v=>L.polygon(v.p,{renderer:R.top,pane:'top',color:dark?'#5E3A50':'#B89A8A',weight:1,fillColor:slum(v.h),fillOpacity:dark?1:.88}).bindPopup(`<b>${v.n}</b><br>${v.k}<br>${v.h?v.h+' hectares of slum area in 2024':'No slum area recorded in 2024'}`))),
   };
+  const cc=[C.ter2,C.pea,C.mau,'#D9A08A','#A8647F','#E9C7A8'];Y.catch=L.layerGroup(ca.map((c,i)=>L.polygon(c.p,{renderer:R.top,pane:'top',color:'#fff',weight:2,fillColor:cc[c.c],fillOpacity:.82}).bindPopup(`<b>${c.n}</b><br>${c.h} hectares${c.k>1?'<br>Two stops, one node':''}`)));
   const mark=st.map(s=>L.circleMarker(s.q,{renderer:R.top,pane:'top',radius:7,color:dark?C.plum:'#fff',weight:2,fillColor:dark?C.pea:C.plum,fillOpacity:1}).bindTooltip(s.n,{direction:'top',offset:[0,-6]}));
   Y.stops=L.layerGroup(mark);
   if(!opt.pick)mark.forEach((k,i)=>k.bindPopup(`<b>${st[i].n}</b><br>${Math.round(st[i].a)}% of the 800 m circle in a 10-minute walk<br>${Math.round(st[i].b)}% at the slower pace`));
   const one=L.layerGroup().addTo(m);
   let peopleOn=null;
-  const A={m,st,vi,mark,Y,
+  const nodeOf=s=>{const k=/^(IBCC|Santa)/.test(s.n)?'IBCC and Santa Maria':s.n.replace(/ \([NSEW]\)$/,'');return ca.find(c=>c.n===k)};
+  const A={m,st,vi,mark,Y,nodeOf,
     async show(n){for(const k in Y)n.includes(k)?Y[k].addTo(m):Y[k].remove();if(n.includes('stops'))mark.forEach(k=>k.bringToFront());
       if(n.includes('people')){const p=await people();if(A.want!==n)return;peopleOn??=L.imageOverlay(p.url,p.box,{pane:'area',opacity:.92});peopleOn.addTo(m)}else peopleOn?.remove()},
     set(n){A.want=n;A.show(n)},
     one(i,parts=['circle','walk','slow']){one.clearLayers();if(i==null)return;const s=st[i];
-      if(opt.pick){one.addLayer(L.circle(s.q,{radius:800,renderer:R.left,pane:'left',color:C.pea,weight:2,dashArray:'9 7',fill:false,interactive:false}));one.addLayer(poly(s.p,{stroke:false,fillColor:C.ter2,fillOpacity:.72}));one.addLayer(poly(s.s,{stroke:false,fillColor:'#2A1424',fillOpacity:.6}));for(const[w,o]of[[13,.13],[7,.25],[2.4,1]])one.addLayer(poly(s.p,{color:'#FFD9A8',weight:w,opacity:o,fill:false},'left'));return}
+      if(opt.pick){one.addLayer(L.circle(s.q,{radius:800,renderer:R.left,pane:'left',color:C.pea,weight:2,dashArray:'9 7',fill:false,interactive:false}));one.addLayer(poly(s.p,{stroke:false,fillColor:C.ter2,fillOpacity:.72}));one.addLayer(poly(s.s,{stroke:false,fillColor:'#2A1424',fillOpacity:.6}));for(const[w,o]of[[13,.13],[7,.25],[2.4,1]])one.addLayer(poly(s.p,{color:'#FFD9A8',weight:w,opacity:o,fill:false},'left'));one.addLayer(poly(nodeOf(s).p,{color:'#fff',weight:3,fill:false},'over'));return}
       if(parts.includes('circle'))one.addLayer(L.circle(s.q,{radius:800,renderer:R.area,pane:'area',color:C.plum,weight:2,dashArray:parts.length>1?'7 6':null,fillColor:C.pea,fillOpacity:parts.length>1?.4:.75,interactive:false}));
       if(parts.includes('walk'))one.addLayer(poly(s.p,{color:C.ter,weight:1.5,fillColor:C.ter2,fillOpacity:.85}));
       if(parts.includes('slow'))one.addLayer(poly(s.s,{color:C.plum,weight:1,fillColor:C.plum,fillOpacity:.88}))},
